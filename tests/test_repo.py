@@ -40,7 +40,21 @@ class Repo(unittest.TestCase):
 
     def test_root_matches_the_reel(self):
         root = sorted(d for d in os.listdir(ROOT) if not d.startswith(".git"))
-        self.assertEqual(root, sorted([".claude-plugin", "LICENSE", "README.md", "tests"] + SKILLS))
+        self.assertEqual(root, sorted([".claude", ".claude-plugin", "LICENSE", "README.md", "tests"] + SKILLS))
+
+    def test_project_skills_mirror_the_root(self):
+        # .claude/skills/ holds copies so Claude Code loads them in this repo; they must not drift
+        mirror = os.path.join(ROOT, ".claude", "skills")
+        self.assertEqual(sorted(os.listdir(mirror)), sorted(SKILLS))
+        for s in SKILLS:
+            for base, dirs, files in os.walk(os.path.join(ROOT, s)):
+                dirs[:] = [d for d in dirs if d != "__pycache__"]
+                for f in files:
+                    src = os.path.join(base, f)
+                    dst = os.path.join(mirror, os.path.relpath(src, ROOT))
+                    self.assertTrue(os.path.isfile(dst), "missing copy: " + dst)
+                    with open(src, "rb") as a, open(dst, "rb") as b:
+                        self.assertEqual(a.read(), b.read(), "out of date: " + dst)
 
     def test_frontmatter_name_and_description(self):
         for s in SKILLS:
